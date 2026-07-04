@@ -1,0 +1,19 @@
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+coverage/
+
+### IDE ###
+.idea/
+*.iml
+.vscode/
+
+### Environment ###
+.env
+.env.*
+
+### Generated ###
+*.freezed.dart
+*.g.dart

@@ -1,0 +1,14 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+### IDE ###
+.idea/
+*.iml
+.vscode/
+
+### Logs ###
+*.log
+
+### Environment ###
+.env
+.env.*

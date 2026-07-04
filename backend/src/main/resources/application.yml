@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: farmmind-backend
+
+server:
+  port: 8080
