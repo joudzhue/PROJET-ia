@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend Spring Boot
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      JWT_SECRET: farmmind-ai-ci-secret-key-for-tests-only-change-in-production
+      JWT_EXPIRATION_MS: "86400000"
+      OPENWEATHER_API_KEY: ci-openweather-placeholder
+      AI_SERVICE_PREDICT_URL: http://localhost:8000/api/predict
+      UPLOADS_DIR: uploads
+      DIAGNOSIS_IMAGES_DIR: uploads/diagnoses
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Compile backend
+        run: .\mvnw.cmd compile
+
+      - name: Test backend
+        run: .\mvnw.cmd test
+
+  flutter:
+    name: Flutter mobile and web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Flutter
+        run: flutter analyze
+
+      - name: Test Flutter
+        run: flutter test
+
+  ai-service:
+    name: AI Service FastAPI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-service
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            ai-service/requirements.txt
+            ai-service/requirements-test.txt
+
+      - name: Install AI service dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-test.txt
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.3.1+cpu torchvision==0.18.1+cpu
+
+      - name: Compile AI service
+        run: python -m compileall app
+
+      - name: Test AI service
+        run: pytest
+
+  docker:
+    name: Docker Compose
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_DB: farmmind_ai_ci
+      POSTGRES_USER: farmmind_ci
+      POSTGRES_PASSWORD: farmmind_ci_password
+      POSTGRES_PORT: "5432"
+      BACKEND_PORT: "8080"
+      AI_SERVICE_PORT: "8000"
+      JWT_SECRET: farmmind-ai-ci-secret-key-for-docker-only-change-in-production
+      JWT_EXPIRATION_MS: "86400000"
+      OPENWEATHER_API_KEY: ci-openweather-placeholder
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose file
+        run: docker compose config
+
+      - name: Build backend image
+        run: docker compose build backend
+
+      - name: Build AI service image
+        run: docker compose build ai-service

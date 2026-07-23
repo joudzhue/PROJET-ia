@@ -1,0 +1,9 @@
+target/
+uploads/
+.mvn/
+mvnw
+mvnw.cmd
+*.log
+.env
+.idea/
+.vscode/

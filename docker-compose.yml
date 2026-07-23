@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: farmmind-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-farmmind_ai}
+      POSTGRES_USER: ${POSTGRES_USER:-farmmind}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-farmmind_password}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-farmmind} -d ${POSTGRES_DB:-farmmind_ai}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: farmmind-ai-service
+    ports:
+      - "${AI_SERVICE_PORT:-8000}:8000"
+    environment:
+      PYTHONUNBUFFERED: "1"
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: farmmind-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-farmmind_ai}
+      DATABASE_USERNAME: ${POSTGRES_USER:-farmmind}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-farmmind_password}
+      JWT_SECRET: ${JWT_SECRET:-farmmind-ai-development-secret-key-for-jwt-signing-change-me}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      AI_SERVICE_PREDICT_URL: http://ai-service:8000/api/predict
+      OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY:-}
+      UPLOADS_DIR: /app/uploads
+      DIAGNOSIS_IMAGES_DIR: /app/uploads/diagnoses
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - backend_uploads:/app/uploads
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  backend_uploads:
